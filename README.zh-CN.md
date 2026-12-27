@@ -611,3 +611,5 @@ summary: {'noop': 74}
 ## License
 
 [MIT](LICENSE)
+
+如果这份代码对你有所启发，欢迎点一个 star。

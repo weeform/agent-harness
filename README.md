@@ -976,3 +976,5 @@ current, design companion, open draft, dated notes, historical — is in ARCHITE
 ## License
 
 [MIT](LICENSE)
+
+If this repository gave you a useful idea, a star is appreciated.
