@@ -1,0 +1,54 @@
+# vars.yaml — shared non-secret variables (committed; single source of truth for values)
+# Secrets NEVER live here — gateway entries carry token REFERENCE names only;
+# real values live in state/secrets.env (gitignored). Consumption rules: DESIGN.md §10.3.
+
+defaults:
+  active_gateway: glm   # per-device override in state/vars.local.yaml
+
+gateways:
+  glm:                   # GLM via open.bigmodel.cn (coding plan or API key — see token note)
+    base_url: https://open.bigmodel.cn/api/anthropic
+    token: GLM_TOKEN     # DESIGN §10.1 distinguished bigmodel API key vs GLM_coding_plan token; confirm which credential settings.glm.json uses
+    template: adapters/claude/settings.glm.json
+    auto_compact_window: "900000"                   # [1m] context → 900000 per the 90% rule (live settings 2026-11)
+    models:            # live settings.json values 2026-11 (all [1m] variants)
+      haiku: glm-5.3-flash[1m]
+      sonnet: glm-5.3[1m]
+      opus: glm-5.3[1m]
+  kimi:
+    base_url: https://api.moonshot.cn/anthropic
+    token: KIMI_TOKEN
+    template: adapters/claude/settings.kimi.json
+    models:
+      default: kimi-k2.7-code
+      haiku: kimi-k2.6
+      sonnet: kimi-k2.7-code
+      opus: kimi-k3.1-pro
+      fable: kimi-k2.7-code
+      subagent: kimi-k3.1-pro
+
+paths:
+  config_repo: auto                                 # not read by bin/harness — kept for the settings axis, which this engine does not deploy (the retired cfg engine filled it with the running checkout path)
+  workspace: ~/github/weeform/workspace             # {{env:WORKSPACE}} — peer data repo, soft dependency only (weeform/ subdirectory layout, matches live settings 2026-11)
+  session_logs: ~/github/weeform/workspace/logs/sessions/   # daily JSONL, written by canonical/scripts/auto-session-log.sh
+  cache_dirs: ["~/.claude/cache", "~/.claude/logs"]
+  # work_area_default: device-scoped default area for NEW artifacts only — declared per device in
+  # state/vars.local.yaml, never in this shared file. Routing is per task; the contract is stated once in the /log skill.
+
+models:
+  opencode:                                       # agent models for the opencode adapter (subscription models, not gateway profiles — §10.1 note)
+    architect: opencode-go/deepseek-v4-pro         # design + review; verified available 2026-10-31
+    engineer: opencode-go/deepseek-v4.1-flash      # implementation, highest call volume; verified
+    pm: opencode-go/deepseek-v4-pro            # planning/tracking; haiku unstable in CN network (2026-11-11)
+    researcher: opencode-go/deepseek-v4.1-flash    # investigation; verified
+  # Availability is per subscription/region: re-check with the probe-models skill and update here, never in the overlays.
+
+identity:                # reference values for the Git Identities table in the identity module; the engine does not read them
+  personal:
+    git_name: "<github-username>"
+    git_email: "<you@example.com>"
+    github: "<github-username>"
+  company:               # example: the per-repo identity for employer-hosted repos
+    git_name: "<company-username>"
+    git_email: "<you@company.example>"
+    org: "<Company>"

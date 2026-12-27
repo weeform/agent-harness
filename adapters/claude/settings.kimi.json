@@ -1,0 +1,60 @@
+{
+  "//": "KIMI variant of ~/.claude/settings.json — rendered by cfg from vars.yaml + state/secrets.env (DESIGN 10.3). Non-env sections are shared across gateway variants. `skipWebFetchPreflight: true` is one of them: WebFetch's domain-safety pre-check (a GET to api.anthropic.com/api/web/domain_info) is refused with 403 from this machine, so every fetch would fail before it starts; the key skips that blocklist check, and the fetch itself runs locally (records/DECISION-2026-12-06-webfetch-domain-check.md). Never commit a filled copy.",
+  "skipWebFetchPreflight": true,
+  "env": {
+    "ANTHROPIC_AUTH_TOKEN": "${secrets.KIMI_TOKEN}",
+    "ANTHROPIC_BASE_URL": "${vars.gateways.kimi.base_url}",
+    "API_TIMEOUT_MS": "3000000",
+    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+    "ANTHROPIC_DEFAULT_HAIKU_MODEL": "${vars.gateways.kimi.models.haiku}",
+    "ANTHROPIC_DEFAULT_SONNET_MODEL": "${vars.gateways.kimi.models.sonnet}",
+    "ANTHROPIC_DEFAULT_OPUS_MODEL": "${vars.gateways.kimi.models.opus}",
+    "WORKSPACE": "${vars.paths.workspace}",
+    "WORK_AREA_DEFAULT": "${vars.paths.work_area_default}",
+    "TZ": "CST-8",
+    "CLAUDE_CODE_SUBAGENT_MODEL": "${vars.gateways.kimi.models.subagent}"
+  },
+  "model": "opus",
+  "hooks": {
+    "SessionEnd": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash ~/.claude/scripts/auto-session-log.sh",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "enabledPlugins": {
+    "glm-plan-usage@zai-coding-plugins": true,
+    "frontend-design@claude-plugins-official": true,
+    "feature-dev@claude-code-plugins": true
+  },
+  "extraKnownMarketplaces": {
+    "zai-coding-plugins": {
+      "source": {
+        "source": "directory",
+        "path": "${vars.paths.zai_marketplace_dir}"
+      }
+    },
+    "claude-code-plugins": {
+      "source": {
+        "source": "github",
+        "repo": "anthropics/claude-code"
+      }
+    }
+  },
+  "modelSettings": {
+    "kimi-k2.7-code": {
+      "effortLevel": "high"
+    }
+  },
+  "autoMemoryEnabled": true,
+  "skipWorkflowUsageWarning": true,
+  "theme": "dark-ansi",
+  "skipAutoPermissionPrompt": true
+}

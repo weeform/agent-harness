@@ -1,0 +1,67 @@
+id: codex
+name: Codex CLI
+enabled: true
+detect: { cmd: "codex --version" }
+install: "npm install -g @openai/codex"
+
+home_dir: "~/.codex"                            # live root — build/codex/<rel> maps to <home_dir>/<rel>
+
+ignore_orphans: ["skills/.system"]             # Codex system skills are runtime-owned, never ours to prune
+agents_format: toml                            # Codex custom agents are TOML (name/description/developer_instructions); build emits agents/<name>.toml
+support: [templates]
+scripts: [context-usage.py, commit-lane.py, probe-models.mjs]
+skills: [investigation-protocol, log, subagent-delegation, todo, workflow-discipline]
+
+targets:
+  # One mapping for the whole harness: build/codex/<rel> → ~/.codex/<rel> (copy).
+  # `entries` is the ownership allowlist — everything else under home_dir is never touched.
+  - { src: build/codex/, dest: "~/.codex/", mode: copy,
+      entries: [AGENTS.md, agents, commands, skills, memory, scripts, templates, patterns, schemas, reference] }
+
+entry:                                            # rendered composite: entry.md + Tier-1 memory, inlined
+  renderer: flat-agents-md
+  dest: "~/.codex/AGENTS.md"
+
+commands:
+  path_style: flat
+  ref_sep: "-"
+  syntax: "/{id}"                                # canonical /user:<id> → /user-<id> (Codex-style flat command names)
+  frontmatter:
+    allow: [description]                         # keep only neutral key until Codex command frontmatter policy is formalized
+
+verify: "codex --version"
+
+notes: |
+  - Stage-1 Codex integration is content axis only: AGENTS/skills/commands/agents/support/scripts.
+  - Runtime settings in ~/.codex/config.toml are intentionally out of scope for this adapter for now.
+  - Keep system-managed ~/.codex/skills/.system untouched (ignored in orphan scans).
+  - Agents render as TOML (agents_format: toml): canonical name/description become fields, the body
+    becomes developer_instructions; model/tools and the md overlay are dropped (Codex inherits them
+    from the parent session — extend render_agent_toml deliberately if a field is ever needed).
+    A codex deploy after the md→toml switch sees the old agents/*.md as orphans: park or remove them.
+  - Codex docs (developers.openai.com/codex/subagents, read 2026-11-11): custom agents under
+    ~/.codex/agents/*.toml; name matching a built-in (default/worker/explorer) takes precedence —
+    our four names do not clash.
+  - Verified range, as recorded in this edition. NOT verified: a live Codex session loading a deploy
+    of this adapter. What the official docs say (developers.openai.com/codex, read 2026-12-26),
+    and where this adapter stands against it:
+      * AGENTS.md — the documented global instruction file. The docs say Codex "stops adding files
+        once the combined size reaches the limit defined by project_doc_max_bytes" (32 KiB by
+        default); whether the global file counts toward that size is not stated. The flat AGENTS.md
+        built here was about 28 KB when this note was written (2026-12-26).
+      * agents/*.toml — as quoted above; `model`, which this adapter drops, is among the fields the
+        docs say inherit from the parent session when omitted.
+      * Subagents — "Codex only spawns subagents when you explicitly ask it to", and Codex itself
+        handles the orchestration (spawning, follow-ups, waiting). No subagent_type is documented,
+        and agents.max_depth defaults to 1.
+      * commands/ — NOT documented at this location. The docs place custom prompts in
+        ~/.codex/prompts/ (top-level Markdown only), invoked as /prompts:<name>, with `description`
+        and `argument-hint` frontmatter, and mark custom prompts deprecated in favour of skills.
+        Whether Codex loads ~/.codex/commands/user-<id>.md at all is unknown.
+      * skills/ — NOT documented at this location. The docs list $HOME/.agents/skills as the user
+        scope, with agents/openai.yaml `policy.allow_implicit_invocation: false` as the explicit-only
+        switch. Whether Codex discovers skills under ~/.codex/skills/ (other than the runtime-owned
+        .system) is unknown.
+    Consequence: model-invocable and allowed-tools are dropped here and nothing replaces them, so a
+    user-only command carries no invocability marker on this agent. Check against a live Codex
+    before changing the projection, and record the result here.

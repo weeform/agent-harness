@@ -1,0 +1,18 @@
+scratch/
+state/
+*.bak
+backup*/
+settings.local.json
+*.log
+.DS_Store
+Thumbs.db
+__pycache__/
+
+# D7 (2026-11-02): build/ is a generated tree, reviewed via `harness diff`
+build/
+
+# 2026-11-06: pytest temp dirs written by Codex sandbox runs land owned by
+# CodexSandboxOffline; ignoring them skips the scan (git status "Permission denied")
+tmp/
+.tmp_pytest/
+.tmp_pytest_cache/

@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  harness:
+    name: Build, doctor and tests on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python -m pip install pyyaml pytest
+      - name: Declare device values
+        # tests/conftest.py clears the device variables (WORKSPACE, WORK_AREA_DEFAULT, WORK_AREA)
+        # from the environment, so the suite reads them from this file instead. The path is a
+        # placeholder: doctor reports a missing area registry as unchecked, not as a failure.
+        run: |
+          mkdir -p state
+          printf "paths:\n  workspace: '%s/ah-ci-workspace'\n  work_area_default: personal\n" "$RUNNER_TEMP" > state/vars.local.yaml
+      - run: python bin/harness/cli.py build
+      - run: python bin/harness/cli.py doctor
+      - run: python -m pytest tests -q

@@ -1,0 +1,5 @@
+# yaml-language-server: $schema=../agents.schema.json
+# opencode overlay for canonical/agents/architect.md — merged over canonical frontmatter
+# (canonical `tools`/`model` dropped; these fields added). Initial values, tune freely.
+mode: subagent
+model: ${vars.models.opencode.architect}

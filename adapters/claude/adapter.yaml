@@ -1,0 +1,63 @@
+id: claude
+name: Claude Code
+enabled: true
+detect: { cmd: "claude --version" }
+install: "npm install -g @anthropic-ai/claude-code"
+
+home_dir: "~/.claude"                            # live root — build/claude/<rel> maps to <home_dir>/<rel>
+
+support: [templates, patterns, schemas, reference]          # non-command md assets, deployed as build copies
+
+targets:
+  # One mapping for the whole harness: build/claude/<rel> → ~/.claude/<rel> (copy).
+  # `entries` is the ownership allowlist — projects/, sessions/, settings.json, plugins/,
+  # .claude.json and every backup/cache stay outside it and are never touched.
+  - { src: build/claude/, dest: "~/.claude/", mode: copy,
+      entries: [CLAUDE.md, agents, commands, skills, memory, scripts, templates] }
+
+entry:                                            # thin entry: entry.md + `@./memory/<name>.md` imports
+  renderer: thin-claude-md
+  dest: "~/.claude/CLAUDE.md"
+
+settings:                                         # device axis — out of scope for this repo (D6)
+  dest: "~/.claude/settings.json"
+  variants:
+    selector: defaults.active_gateway
+    map:
+      glm:   { template: settings.glm.json,   secrets: [GLM_TOKEN] }
+      kimi:  { template: settings.kimi.json,  secrets: [KIMI_TOKEN] }
+
+skills: [investigation-protocol, log, subagent-delegation, todo, workflow-discipline]   # action-oriented skills were migrated to user commands (2026-11-05)
+scripts: [auto-session-log.sh, context-usage.py, commit-lane.py, probe-models.mjs, deepseek_search_mcp.py]   # commands invoke these by path; deepseek_search_mcp.py is launched by the per-device MCP registration instead
+
+commands:
+  path_style: nested                        # nested: subdir = namespace | flat: join with '-'
+  ref_sep: ":"                          # how a canonical `user:<id>` reference is spelled on this surface
+  syntax: "/{id}"                                 # canonical `user:<id>` → surface `/user:<id>` (the id carries the namespace)
+  frontmatter:
+    allow: [description, allowed-tools, argument-hint, disable-model-invocation]
+    transform:
+      model-invocable: disable-model-invocation   # P-D projection: `model-invocable: false` -> `disable-model-invocation: true`; `true` -> key dropped
+
+verify: "claude --version"
+
+notes: |
+  - Live settings env keys renamed with P3: CLAUDE_CONFIG -> CONFIG_REPO, WORK_AREA -> WORK_AREA_DEFAULT
+    (canonical identity.md is the contract; old claude-config spellings retired).
+  - **Commands are namespaced by subdirectory**: `commands/user/<id>.md` is invoked as `/user:<id>`
+    (verified live on Home-Desktop during P3, 2026-11-02: user:check-context / user:consult).
+    This is the ONLY way to get the `user:` prefix — there is no frontmatter field for it.
+  - **Skills are flat**: `skills/<name>/SKILL.md` (one level; the name is the directory name). Nested
+    skills do not load. `/plugin-name:skill-name` exists only for plugin skills, not for directory nesting.
+  - Retired-on-live leftovers (parked during P3 deploy, 2026-11): commands agent-tech/ai-news
+    (moved to workspace repo), skills claude-health-check/session-trace/help-commands (retired; kept outside this publication).
+  - The old flat ~/.claude/commands/*.md layout (claude-config era) is replaced by commands/user/;
+    the flat files are parked, not deleted.
+  - MCP config (~/.claude.json) is Claude-managed, never deployed by this harness (web-search-prime,
+    web-reader, zread, zai-mcp-server carry their own keys outside this repo).
+  - `deepseek-search` MCP keeps the same split: this repo deploys only the server script
+    (scripts/deepseek_search_mcp.py); each device registers it itself with
+    `claude mcp add -s user -e DEEPSEEK_SECRETS_FILE=<agent-harness>/state/secrets.env deepseek-search -- uv run ~/.claude/scripts/deepseek_search_mcp.py`,
+    the key living as `DEEPSEEK_API_KEY` in that gitignored file. entry.md names the script through
+    its `{{ref:scripts/...}}` slot; doctor's artifact-reference check ties that deployed path to
+    the `scripts` list above.

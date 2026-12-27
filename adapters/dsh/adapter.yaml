@@ -1,0 +1,73 @@
+id: dsh
+name: DeepSeek Harness
+enabled: true
+detect: { cmd: "dsh --version" }                 # informational only — the harness engine does not consume it
+
+home_dir: "~/.dsh"                               # build/dsh/<rel> → ~/.dsh/<rel> (copy)
+ignore_orphans: ["skills/.system"]               # DSH runtime-owned skills, never ours to prune
+
+support: [templates]   # non-command md assets, copied for {{ref:}} targets
+scripts: [commit-lane.py, probe-models.mjs]   # commands/pipeline invoke these by path
+skills: [investigation-protocol, log, subagent-delegation, todo, workflow-discipline]
+
+targets:
+  # One mapping for the whole harness: build/dsh/<rel> → ~/.dsh/<rel> (copy).
+  # `entries` is the ownership allowlist — profiles/, sessions/, storages/, dsh-runtimes/,
+  # .credentials.yaml and .anonymous-user-id stay outside it and are never touched.
+  # No `commands/` and no `agents/`: DSH has no markdown command directory and no markdown
+  # agent directory — both are projected into skills/ below.
+  - { src: build/dsh/, dest: "~/.dsh/", mode: copy,
+      entries: [AGENTS.md, memory, skills, scripts, templates, patterns, schemas, reference] }
+
+entry:                                           # rendered composite: entry.md + Tier-1 memory, inlined
+  renderer: flat-agents-md                       # DSH has no @import: the user-global chain is one file
+  dest: "~/.dsh/AGENTS.md"
+
+commands:
+  projection: skill                              # commands/<rel> → skills/<id>/SKILL.md (user-invocable skill)
+  ref_style: bare                                # canonical `/user:<id>` → `/<id>` (DSH skills are flat)
+  syntax: "/{id}"
+  reserved: [compact, model, permission, goal, feedback, export, plan]   # host commands win a name clash
+  frontmatter:
+    allow: [description, disable-model-invocation]   # allowed-tools / argument-hint have no DSH equivalent
+    add: { "user-invocable": "true" }            # every canonical command keeps its slash entry
+    transform:
+      model-invocable: disable-model-invocation  # same projection as claude; `false` → hidden from the model
+
+agents:                                          # canonical role cards → model-only role skills
+  projection: role-skill
+  name_prefix: "role-"
+  frontmatter:
+    allow: [description]
+    add: { "user-invocable": "false" }           # role cards never appear in the `/` menu
+
+verify: "dsh --version"
+
+notes: |
+  - **Content reaches a session only through its preset**: `agent-instructions` (AGENTS.md chain)
+    and `skill-filesystem` (skills/ roots) are preset rows. Shipped `standard` and `ptc` mount
+    both; `minimal` mounts neither, so this adapter's content is invisible there. Target
+    presets: standard / ptc.
+  - **User-global instructions** = `$DSH_HOME/AGENTS.md` then `<agentsHome>/AGENTS.md`
+    (`$DSH_AGENTS_HOME` or `~/.agents`), budget 65536 bytes per chain (dsh-base). The DSH
+    instruction loader interprets no `@import`, no `.claude/rules/`; it injects a durable
+    user-role message, not a system prompt.
+  - **Skills** = `<dshHome>/skills/<name>/SKILL.md` (rank 400; project roots rank 100/200 shadow
+    it). Kebab-case names, required name/description, optional `disable-model-invocation` /
+    `user-invocable`. No nested `**/SKILL.md` discovery.
+  - **Commands are skills here**: DSH slash commands are plugin registrations with JS handlers,
+    not files. A user-invocable skill is the only file-based `/name` entry, so every canonical
+    command is projected as `skills/<id>/SKILL.md`. Semantic loss: no `allowed-tools`, no
+    argument grammar/hint, and `/name` loads instructions into the conversation instead of
+    expanding a prompt for immediate execution.
+  - **Role cards are skills here**: an agent preset is a Cordis plugin composition, and the
+    model-facing `subagent` tool exposes no role/preset argument (0.2.2-rc.5). Each canonical
+    agent becomes `skills/role-<id>/SKILL.md` (model-invocable, hidden from `/`); a delegation
+    prompt tells the child to load its role card.
+  - **Tool-result pruner**: the standard preset trims any tool result over 8192 chars to
+    head 4096 + tail 1024 *when compaction pressure triggers*. Skill bodies load whole before
+    that.
+  - **Settings are out of scope** for this stage (same as the codex adapter): model routes,
+    providers and UI live in `~/.dsh/profiles/<profile>/cordis.patch.yml`, which is a merge
+    target, not a copy target. Runtime env for scripts comes from the launch environment;
+    `$DSH_HOME/.env` is a credential-resolution layer only.

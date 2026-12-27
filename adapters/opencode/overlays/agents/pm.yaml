@@ -1,0 +1,4 @@
+# yaml-language-server: $schema=../agents.schema.json
+# opencode overlay for canonical/agents/pm.md
+mode: subagent
+model: ${vars.models.opencode.pm}

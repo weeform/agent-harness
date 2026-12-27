@@ -1,0 +1,55 @@
+id: opencode
+name: OpenCode
+enabled: true
+detect: { cmd: "opencode --version" }
+install: "npm install -g @opencode/cli"
+
+home_dir: "~/.config/opencode"                   # live root — build/opencode/<rel> maps to <home_dir>/<rel>
+
+ignore_orphans: ["plugins/wide-preview"]        # device-local plugin: never ours to prune
+support: [templates]          # non-command md assets, deployed as build copies
+scripts: [context-usage.py, commit-lane.py, probe-models.mjs]   # deployed because commands call them by path
+skills: [investigation-protocol, log, subagent-delegation, todo, workflow-discipline]
+                                                 # all 5: model-initiated knowledge/protocol skills only
+
+targets:
+  # One mapping for the whole harness: build/opencode/<rel> → ~/.config/opencode/<rel> (copy).
+  # `entries` is the ownership allowlist — everything else under home_dir is never touched.
+  - { src: build/opencode/, dest: "~/.config/opencode/", mode: copy,
+      entries: [AGENTS.md, agents, commands, skills, memory, scripts, templates, patterns, schemas, reference] }
+
+entry:                                            # rendered composite: entry.md + Tier-1 memory, inlined
+  renderer: flat-agents-md
+  dest: "~/.config/opencode/AGENTS.md"
+
+settings:                                         # device axis — unowned (D6); env values are baked at build time (D10)
+  - template: opencode.json.template
+    dest: "~/.config/opencode/opencode.json"
+
+commands:
+  path_style: flat                        # nested: subdir = namespace | flat: join with '-'
+  ref_sep: "-"                          # how a canonical `user:<id>` reference is spelled on this surface
+  syntax: "/{id}"                                # canonical dialect /user:<id> → /user-<id> (flat: the namespace is joined to the id with ref_sep); DESIGN §10.3「命令引用」
+  reserved: [connect, compact, summarize, details, editor, exit, quit, q, export, help, init, models, new, clear, redo, sessions, resume, continue, themes, thinking, undo, update]
+                                                 # built-in TUI commands + aliases (docs/commands + docs/tui, read 2026-10-30). A custom command with the same name silently overrides the built-in — `harness doctor` fails on a clash; re-read the docs on a major version bump.
+  frontmatter:
+    allow: [description]                         # opencode command keys: description/agent/model/subtask. allowed-tools & model-invocable have no equivalent and are dropped; tool limits are expressed by pinning `agent`, and model invocation is moot here (TUI-only commands)
+
+verify: "opencode --version"
+
+notes: |
+  - Global dirs accept both singular/plural spellings on v2.1.4 (empirical); deploy uses plural (docs-canonical). See docs/opencode-spike-2026-10-27.md.
+  - **Commands are flat, no namespacing** (docs/commands: "The markdown file name becomes the command name"; the directory is read non-recursively). A nested dest is silently NOT loaded — never nest under commands/. Claude's `commands/user/` namespace has no opencode equivalent; grouping here would have to be a filename prefix.
+  - **Commands are TUI-only**: `opencode run` does not expand slash commands, and a file-based
+    command expands when the user types it in the TUI (measured 2026-10-27, `docs/opencode-spike-2026-10-27.md`).
+    The model has no entry point to start one, so the entry's agent block for OpenCode lets it carry
+    out an ordered command from the command's file, and leaves a command the text only names to the user.
+  - **Skills are flat too**: `skills/<name>/SKILL.md` only, and frontmatter `name` must equal the directory name (regex ^[a-z0-9]+(-[a-z0-9]+)*$ — no colons). Nesting skills inside skills/ does not load.
+  - Web search: the config pins `websearch.provider = exa`. The `opencode` provider bills $0.01/search against the workspace balance — with that balance unfunded every search failed (API 503 wrapping upstream 402; the tool reported HTTP 402). exa/parallel/tavily/firecrawl are keyless public endpoints and worked in testing (2026-10-31). Swap the provider in the template if needed; `random` rotates on HTTP 429.
+  - Skills are now protocol/knowledge only; action workflows moved to commands/user.
+    Skill files are still discovered from ~/.config/opencode/skills/ as build copies.
+  - Agent render rule: canonical frontmatter `tools`/`model` dropped; overlay adds opencode fields (mode/model). name/description kept.
+  - Agent models live in `vars.yaml models.opencode.<agent>`; the overlay only carries `${vars.models.opencode.<agent>}` and the renderer resolves it (unknown ref = hard error). Swap a model there, not in the overlay.
+  - Command render rule: `build/opencode/commands/` is the deploy source (frontmatter policy + `/user:<id>` → `/user-<id>`). Editing `canonical/commands/` takes effect after `harness build`. A command is a copy under ~/.config/opencode/, so it never uses a relative path or a repo path: a reference to another deployed asset is written `{{ref:<canonical-path>}}` and resolved at build time.
+  - Settings template is pure JSON by design: comments are illegal there (S4). The commented runtime file `~/.config/opencode/opencode.jsonc` is written by the agent, not by this harness — deployment never touches it.
+  - Runtime state under ~/.config/opencode/ — never deployed or synced: `opencode.jsonc` (model-availability flags), `service.json` (local service password), `plugins/wide-preview/` (device-local). `harness diff` does not report them: they sit outside the owned entries.

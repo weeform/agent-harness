@@ -1,0 +1,3 @@
+# Claude overlay: canonical agents carry name/description only; tools/model are per-adapter (live values 2026-11)
+tools: Read, Write, Edit, Grep, Glob, Bash
+model: opus

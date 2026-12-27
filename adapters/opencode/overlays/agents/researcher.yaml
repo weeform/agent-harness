@@ -1,0 +1,4 @@
+# yaml-language-server: $schema=../agents.schema.json
+# opencode overlay for canonical/agents/researcher.md
+mode: subagent
+model: ${vars.models.opencode.researcher}
