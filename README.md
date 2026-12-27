@@ -18,8 +18,10 @@ rendered for four of them on a machine: **Claude Code, OpenCode, Codex CLI and D
 What is verified live on each is recorded in §7.
 
 `canonical/` holds the content, `adapters/` hold what differs per agent, and `bin/harness`
-renders, checks and deploys it. The system as it is is described in [ARCHITECTURE.md](ARCHITECTURE.md);
-[DESIGN.md](DESIGN.md) (Chinese) is the historical design record of the first engine.
+renders, checks and deploys it. The system as it is is described in
+[ARCHITECTURE.md](ARCHITECTURE.md) (Chinese translation in
+[ARCHITECTURE.zh-CN.md](ARCHITECTURE.zh-CN.md)); [DESIGN.md](DESIGN.md) (Chinese, English
+translation in [DESIGN.en.md](DESIGN.en.md)) is the historical design record of the first engine.
 
 ## Architecture at a Glance
 
@@ -140,7 +142,7 @@ mechanisms and the flow of a task, and §5 gives three cases in full.
 layer to what the agent needs in order to *decide*, and moves the procedure behind each decision
 into files that are loaded on demand.
 
-Tier-1 is 24,651 bytes and Tier-2 is 37,602 bytes (source files, measured 2026-12-26): 60% of the
+Tier-1 is 24,378 bytes and Tier-2 is 34,829 bytes (source files, measured 2026-12-27): 59% of the
 memory text is loaded only when it is needed.
 
 **A floor and a ceremony.** Three on-demand modules are reached through a pointer. Their

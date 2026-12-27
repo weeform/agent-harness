@@ -1,5 +1,7 @@
 # DESIGN — Agent 通用配置仓库方案
 
+[中文原版（权威）](DESIGN.md) | [English translation](DESIGN.en.md)
+
 > **Status: historical design record (Evolution), marked 2026-12-26.** This is the design of the
 > first engine, first written in 2026-09 and last extended in 2026-12. It is kept as written: it is
 > the record of how the harness evolved and of the reasoning behind decisions that still hold. It

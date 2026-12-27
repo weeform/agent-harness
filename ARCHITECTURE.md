@@ -1,11 +1,13 @@
 # ARCHITECTURE — the system as it is
 
+[English](ARCHITECTURE.md) | [中文版](ARCHITECTURE.zh-CN.md)
+
 This document describes the current system, checked against the code in `bin/harness/`. It is the
 reference for *what the system is*. [DESIGN.md](DESIGN.md) is the historical design record of the
 first engine: read it for *why* decisions were made. The [README](README.md) walks through the
 design ideas and names the files to read for each.
 
-Checked against the working tree on 2026-12-26. Counts — files, commands, tests, bytes — are
+Checked against the working tree on 2026-12-27. Counts — files, commands, tests, bytes — are
 those of that day; the rules are the part that is meant to hold.
 
 This is the deployable side of the repository. The repository's *own* harness — the
@@ -17,8 +19,8 @@ dot-prefixed directories that configure agent sessions working on this repo — 
 ```text
 canonical/                 agent-agnostic content — the only place a rule is written
   principles/              entry.md + memory/ (17 modules)
-  skills/ (5)  commands/user/ (23)  agents/ (4)
-  templates/  patterns/  schemas/  reference/  scripts/
+  skills/ (5)  commands/user/ (14)  agents/ (4)
+  templates/  scripts/
         │
         │   manifest.yaml          agent registry; always-on load order
         │   adapters/<agent>/      adapter.yaml (+ overlays, templates): what differs per agent
@@ -453,9 +455,9 @@ build, and that must not block the one step that makes routing work. `--no-env` 
 ## 9. Budgets and verified range
 
 **Always-on size.** Claude Code loads a thin `CLAUDE.md` (5,644 bytes) that imports the 11 Tier-1
-modules (24,651 bytes). The other three agents load one flat file with Tier-1 inlined: OpenCode
-29,128 bytes, Codex CLI 28,766 bytes, DeepSeek Harness 28,496 bytes. The Tier-2 modules, loaded
-on demand, are 37,602 bytes.
+modules (24,378 bytes). The other three agents load one flat file with Tier-1 inlined: OpenCode
+28,855 bytes, Codex CLI 28,493 bytes, DeepSeek Harness 28,233 bytes. The Tier-2 modules, loaded
+on demand, are 34,829 bytes.
 
 **Limits recorded for each agent:**
 
@@ -524,11 +526,12 @@ one carries a status note dated 2026-12-26.
 | Status | Documents |
 |---|---|
 | **Current** | `ARCHITECTURE.md`, `README.md`, `AGENTS.md`, `manifest.yaml`, `vars.yaml`, `adapters/*/adapter.yaml`, `docs/env-variables.md` |
+| **Current — translations** | `README.zh-CN.md`, `ARCHITECTURE.zh-CN.md` (follow the English documents; updated alongside them) |
 | **Current, with a record inside** | `plans/dsh-adapter.md` (deployed; lists what is unverified), `plans/advisory-collaboration.md` (complete; the design record behind README §5.2) |
 | **Design companion, with a dated record** | `docs/specs/harness-class-model.md` — the model `bin/harness/` was built against, as of 2026-11-02; its second half is that day's implementation log |
 | **Open draft** | `docs/specs/websearch-rules.md` |
 | **Dated notes** | `docs/tips/` (device-local fixes and upstream gaps, independent of the deployment layer), `tests/fixtures/opencode-harness-audit.md` (snapshot of 2026-11-03) |
-| **Historical — design (Evolution)** | `DESIGN.md` (with a then/now table at the top), `docs/dependency-map.md` |
+| **Historical — design (Evolution)** | `DESIGN.md` (with a then/now table at the top), `DESIGN.en.md` (its English translation; the Chinese original governs), `docs/dependency-map.md` |
 | **Historical — spec and records** | `docs/specs/harness-scope-split.md` (the spec this engine grew out of), `docs/specs/skill-command-triage.md`, `docs/handoff-2026-10-27.md`, `docs/opencode-spike-2026-10-27.md` |
 
 A historical document is kept as written. A statement in it is about the system as it was on the

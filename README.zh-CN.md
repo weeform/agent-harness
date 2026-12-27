@@ -10,7 +10,7 @@
 
 这套设计背后的工程实现，是 rules、skills、commands 和 role agents 的单一事实来源——只写一次，由 build 校验，在同一台机器上为四个 agent 渲染：**Claude Code、OpenCode、Codex CLI 和 DeepSeek Harness**。每个 agent 上实测验证了什么，记录在 §7。
 
-`canonical/` 存放内容，`adapters/` 存放每个 agent 的差异，`bin/harness` 负责渲染、检查和部署。系统现状描述见 [ARCHITECTURE.md](ARCHITECTURE.md)；[DESIGN.md](DESIGN.md)（中文）是第一代引擎的历史设计记录。
+`canonical/` 存放内容，`adapters/` 存放每个 agent 的差异，`bin/harness` 负责渲染、检查和部署。系统现状描述见 [ARCHITECTURE.md](ARCHITECTURE.md)（中文版 [ARCHITECTURE.zh-CN.md](ARCHITECTURE.zh-CN.md)）；[DESIGN.md](DESIGN.md)（中文，英文版 [DESIGN.en.md](DESIGN.en.md)）是第一代引擎的历史设计记录。
 
 ## 架构一览
 
@@ -101,7 +101,7 @@
 
 **问题。** Always-on 文本在每个 agent 的每个会话里都要付成本。harness 把这一层压缩到 agent 做*决定*所需要的内容，把每个决定背后的操作过程移进按需加载的文件。
 
-Tier-1 为 24,651 字节，Tier-2 为 37,602 字节（源文件，2026-12-26 实测）：60% 的 memory 文本只在需要时加载。
+Tier-1 为 24,378 字节，Tier-2 为 34,829 字节（源文件，2026-12-27 实测）：59% 的 memory 文本只在需要时加载。
 
 **一个底线，一套仪式。** 三个按需模块通过指针到达。它们在 always-on 层的对应物用一句话陈述规则，并说明何时加载其余部分：
 
