@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/weeform/agent-harness/actions/workflows/ci.yml/badge.svg)](https://github.com/weeform/agent-harness/actions/workflows/ci.yml)
 
+English | [中文版](README.zh-CN.md)
+
 **A cross-agent framework for context engineering, behavioral governance and workflow
 orchestration.**
 
@@ -642,7 +644,7 @@ questions, is `plans/dsh-adapter.md`.
 ```text
 canonical/                 agent-agnostic source of truth
   principles/  skills/  commands/  agents/
-  templates/  schemas/  patterns/  reference/  scripts/
+  templates/  scripts/
        │
        │   adapters/<agent>/adapter.yaml      what this agent needs done differently
        ▼
@@ -849,7 +851,7 @@ The layout:
 canonical/            source of truth, agent-agnostic
   principles/           entry.md + memory/ (17 modules)
   skills/  commands/  agents/
-  templates/  schemas/  patterns/  reference/  scripts/
+  templates/  scripts/
 adapters/             one directory per agent: adapter.yaml, templates, overlays
 bin/harness/          the engine
 tests/                19 test modules
@@ -962,7 +964,7 @@ The repository keeps its historical documents instead of rewriting them. [DESIGN
 | Engine `bin/cfg.py` (`render`, `migrate`, `status`, `doctor`, `mem`) | `bin/harness/` (`build`, `doctor`, `deploy`, `status`, `diff`) |
 | Deployment by link / junction into the repo | Copy: live is a copy of `build/<agent>/` |
 | `build/` tracked in git, staleness by manifest hash | `build/` gitignored and machine-specific; freshness by the build fingerprint |
-| 16 commands when that engine was retired (2026-11-03), linked one by one | 23 commands, rendered and projected per agent |
+| 16 commands when that engine was retired (2026-11-03), linked one by one | 14 commands, rendered and projected per agent |
 | 3 Tier-2 modules, each loaded through a skill | 6 Tier-2 modules: three through a skill, three through a pointer |
 | Agents: Claude, OpenCode, WorkBuddy (deferred) | Claude Code, OpenCode, Codex CLI, DeepSeek Harness |
 
