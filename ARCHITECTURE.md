@@ -4,8 +4,9 @@
 
 This document describes the current system, checked against the code in `bin/harness/`. It is the
 reference for *what the system is*. [DESIGN.md](DESIGN.md) is the historical design record of the
-first engine: read it for *why* decisions were made. The [README](README.md) walks through the
-design ideas and names the files to read for each.
+first engine: read it for *why* decisions were made. The design ideas are walked through in
+[DESIGN-PRINCIPLES.md](DESIGN-PRINCIPLES.md), which names the files to read for each; the
+[README](README.md) is the overview and quick start.
 
 Checked against the working tree on 2026-12-27. Counts — files, commands, tests, bytes — are
 those of that day; the rules are the part that is meant to hold.
@@ -224,9 +225,55 @@ agent-conditional block, so it stays in one file next to the rule it qualifies. 
 the dialect from leaking: memory pointers are always `{{ref:…}}` slots, never a deployed path;
 and skills and support assets carry no command syntax.
 
-The per-agent result — config root, entry form, command surface, where commands live, how role
-agents are expressed — is the table "One canonical dialect, four surfaces" in the README, which is
-the single copy.
+### One canonical dialect, four surfaces
+
+Canonical content is written once, in the repo's own dialect. Each adapter declares how to project
+it onto its agent:
+
+| | Claude Code | OpenCode | Codex CLI | DeepSeek Harness |
+|---|---|---|---|---|
+| Config root | `~/.claude` | `~/.config/opencode` | `~/.codex` | `~/.dsh` |
+| Always-on entry | thin `CLAUDE.md` that imports the memory modules | flat `AGENTS.md` | flat `AGENTS.md` | flat `AGENTS.md` |
+| A canonical `/user:<id>` reference becomes | `/user:<id>` | `/user-<id>` | `/user-<id>` | `/<id>` |
+| Commands live at | `commands/user/<id>.md` | `commands/user-<id>.md` | `commands/user-<id>.md` | `skills/<id>/SKILL.md` |
+| Who can start a command | the model, unless the command is user-only | the user only: commands are TUI-only | not the model; whether the runtime loads `commands/` is unverified | the model, unless the command is user-only |
+| Role agents | Markdown + overlay (`tools`, `model`) | Markdown + overlay (`mode`, `model`) | TOML | model-only skills (`role-<id>`) |
+
+The same mechanism projects frontmatter policy and agent-conditional blocks
+(`<!-- agent:NAME --> … <!-- /agent -->`). A key the agent does not understand is dropped;
+`model-invocable` maps onto the agent's own switch where it has one — Claude Code and DeepSeek
+Harness. OpenCode and Codex CLI have no equivalent, so the key is dropped and nothing replaces it.
+`{{home}}` resolves to each agent's own config root, so a shared rule never hardcodes one.
+
+Who can start a command is where one canonical sentence has to mean different things on different
+agents. "At session start, read `SESSION-BOOTSTRAP.md`" is an instruction the model carries out the
+same way everywhere, but an order to run a command is not: it can be carried out on Claude Code
+and DeepSeek Harness. It cannot on OpenCode, where commands are TUI-only, nor on Codex CLI, where
+whether the runtime loads `commands/` at all is unverified. Rewriting every such sentence per agent
+would multiply them, so the entry states the difference once, in an agent block for each of those
+two: a command the instructions order the model to run is carried out from its deployed file, and a
+command they only name is left to the user, who is asked to run it. That split rests on a rule
+about the instruction text rather than on a marker, because these two agents drop `model-invocable`
+from the deployed files: the text may order the model to run only a command the model may run. The
+static check keeps that rule where it can — it refuses the orders it recognises — and a test holds
+it, for the orders either of them recognises, for the repository as it is, because a sentence that
+names the user ("If the user asks, run …") is not examined. Today the always-on text orders no
+command outright; the model-invocable commands it mentions (`user:check-context`, `user:consult`)
+are named, not ordered.
+
+### What a projection cannot keep
+
+The same table read the other way. A difference that cannot be expressed as data is recorded
+instead of being left for a reader to discover:
+
+| Agent | What is dropped or changed, and why |
+|---|---|
+| Claude Code | Nothing is lost: canonical is written in this form. `model-invocable: false` is written as the agent's own switch, `disable-model-invocation: true`. |
+| OpenCode | `allowed-tools` and `model-invocable` are dropped — the agent has no equivalent; tool limits are expressed by pinning an `agent`, and commands are invoked from the TUI only. The `user:` namespace becomes a filename prefix. A role's canonical `tools` and `model` are dropped and redeclared by the overlay (`mode`, `model`). |
+| Codex CLI | `allowed-tools` and `model-invocable` are dropped and nothing replaces them, so a user-only command carries no invocability marker on this agent. A role's `model` and `tools` are dropped and inherited from the parent session. `commands/` and `skills/` are not documented at the locations this adapter uses. |
+| DeepSeek Harness | Commands and role cards become skills, with the losses listed in [DESIGN-PRINCIPLES.md](DESIGN-PRINCIPLES.md) §3.3. |
+
+The source is each `adapters/<agent>/adapter.yaml`: its `notes` block and its frontmatter policy.
 
 A build of 2026-12-27 produces 189 files: Claude Code 49, OpenCode 47, Codex CLI 47 and DeepSeek
 Harness 46. DeepSeek Harness has no `commands/` or `agents/` directory: its 14 commands and 4 role
@@ -358,6 +405,32 @@ pass nor a failure: without a workspace registry, `device area is registered` pr
 the reason, because nothing was checked, and the exit code stays 0. One that cannot run because
 the build was refused is a failure (§4).
 
+**Deploy safety in practice.** A first deploy into a fresh OpenCode config directory that contains
+one file of the user's own:
+
+```text
+$ harness deploy --agent opencode --dry-run --no-env
+would change: 73 | asked: 1 | total: 74
+
+$ harness deploy --agent opencode --apply --no-env
+refusing to apply 73 change(s) without --record: the ledger would desync ...
+
+$ harness deploy --agent opencode --dry-run --park-unmanaged --no-env
+would change: 74 | asked: 0 | total: 74
+
+$ harness deploy --agent opencode --apply --park-unmanaged --record --no-env
+changes: 74 | parked: 1 | asked: 0 | total: 74
+
+$ harness status --agent opencode
+summary: {'noop': 74}
+```
+
+*(output from the recorded 2026-11-30 deploy; the counts are that run's, not today's tree)*
+
+The one `asked` destination is the file that was already there. It is left alone until the deploy
+is told to take it over — the plan with that flag lists it as `takeover` — and its original
+content is then kept under `state/parked/`.
+
 ## 6. Guarantees and the tests that pin them
 
 Every guarantee above is pinned by a contract test; the suite is 19 modules and 408 tests —
@@ -471,10 +544,20 @@ flat file of about 28.2 KB leaves about 4 KB for a project's own instruction fil
 to keep in view when Tier-1 grows, not a verified failure.
 
 **Verified range.** The tests exercise the build for all four agents. The live surface is not
-verified to the same depth, and the repo records where it stops: the README's table "What this
-edition records as verified on the live agent", the `notes` of each `adapter.yaml`, and
-`plans/dsh-adapter.md` for DeepSeek Harness. For Codex CLI, no live verification is recorded, and
-the `commands/` and `skills/` locations are not documented where this adapter deploys them.
+verified to the same depth, and the repo records where it stops. An item missing from this table
+is not thereby verified:
+
+**What this edition records as verified on the live agent.**
+
+| Agent | Recorded live verification |
+|---|---|
+| Claude Code | `/user:<id>` invocation through the `commands/user/` subdirectory (`check-context`, `consult`, `recover`; 2026-11-02) |
+| OpenCode | The deployed always-on prompt, audited on 2026-11-03 (`tests/fixtures/opencode-harness-audit.md`) and re-derived from source by `tests/test_harness_prompt.py` on every run |
+| DeepSeek Harness | The deployed tree and ledger at version 0.2.2-rc.5; what is still unverified — `/name` argument handling, subagents loading their role skill — is listed in `plans/dsh-adapter.md` |
+| Codex CLI | No live verification is recorded. `AGENTS.md` and `agents/*.toml` sit where the docs put them; `commands/` and `skills/` are not documented at the locations this adapter uses. See the notes in `adapters/codex/adapter.yaml` |
+
+The rest of the record is the `notes` of each `adapter.yaml` and `plans/dsh-adapter.md` for
+DeepSeek Harness.
 
 ## 10. What is not implemented, and what is recorded as open
 
@@ -525,9 +608,9 @@ one carries a status note dated 2026-12-26.
 
 | Status | Documents |
 |---|---|
-| **Current** | `ARCHITECTURE.md`, `README.md`, `AGENTS.md`, `manifest.yaml`, `vars.yaml`, `adapters/*/adapter.yaml`, `docs/env-variables.md` |
-| **Current — translations** | `README.zh-CN.md`, `ARCHITECTURE.zh-CN.md` (follow the English documents; updated alongside them) |
-| **Current, with a record inside** | `plans/dsh-adapter.md` (deployed; lists what is unverified), `plans/advisory-collaboration.md` (complete; the design record behind README §5.2) |
+| **Current** | `ARCHITECTURE.md`, `DESIGN-PRINCIPLES.md`, `README.md`, `AGENTS.md`, `manifest.yaml`, `vars.yaml`, `adapters/*/adapter.yaml`, `docs/env-variables.md` |
+| **Current — translations** | `DESIGN-PRINCIPLES.zh-CN.md`, `README.zh-CN.md`, `ARCHITECTURE.zh-CN.md` (follow the English documents; updated alongside them) |
+| **Current, with a record inside** | `plans/dsh-adapter.md` (deployed; lists what is unverified), `plans/advisory-collaboration.md` (complete; the design record behind DESIGN-PRINCIPLES.md §3.2) |
 | **Design companion, with a dated record** | `docs/specs/harness-class-model.md` — the model `bin/harness/` was built against, as of 2026-11-02; its second half is that day's implementation log |
 | **Open draft** | `docs/specs/websearch-rules.md` |
 | **Dated notes** | `docs/tips/` (device-local fixes and upstream gaps, independent of the deployment layer), `tests/fixtures/opencode-harness-audit.md` (snapshot of 2026-11-03) |

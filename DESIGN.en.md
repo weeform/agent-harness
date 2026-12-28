@@ -12,14 +12,14 @@
 > the record of how the harness evolved and of the reasoning behind decisions that still hold. It
 > does **not** describe the current system. The current architecture is
 > [ARCHITECTURE.md](ARCHITECTURE.md); the design ideas to read first are walked through in the
-> [README](README.md).
+> [DESIGN-PRINCIPLES.md](DESIGN-PRINCIPLES.md).
 >
 > | In the first engine | Today |
 > |---|---|
 > | Engine `bin/cfg.py` (`render`, `migrate`, `status`, `doctor`, `mem`) | `bin/harness/` (`build`, `doctor`, `deploy`, `status`, `diff`) |
 > | Deployment by link / junction into the repo | Copy: live is a copy of `build/<agent>/` |
 > | `build/` tracked in git, staleness by manifest hash | `build/` gitignored and machine-specific; freshness by the build fingerprint |
-> | 16 commands when that engine was retired (2026-11-03), linked one by one | 23 commands, rendered and projected per agent |
+> | 16 commands when that engine was retired (2026-11-03), linked one by one | 14 commands, rendered and projected per agent |
 > | 3 Tier-2 modules, each loaded through a skill | 6 Tier-2 modules: three through a skill, three through a pointer |
 > | Agents: Claude, OpenCode, WorkBuddy (deferred) | Claude Code, OpenCode, Codex CLI, DeepSeek Harness |
 >

@@ -2,7 +2,7 @@
 
 [English](ARCHITECTURE.md) | 中文版
 
-本文描述当前系统，逐条对照 `bin/harness/` 代码核实。它是"系统是什么"的参考。[DESIGN.md](DESIGN.md)（英文版 [DESIGN.en.md](DESIGN.en.md)）是第一代引擎的历史设计记录：读它是为了理解决策*为什么*这样定。[README](README.md)（中文版 [README.zh-CN.md](README.zh-CN.md)）走读各条设计思想，并指明每条该读哪些文件。
+本文描述当前系统，逐条对照 `bin/harness/` 代码核实。它是"系统是什么"的参考。[DESIGN.md](DESIGN.md)（英文版 [DESIGN.en.md](DESIGN.en.md)）是第一代引擎的历史设计记录：读它是为了理解决策*为什么*这样定。[DESIGN-PRINCIPLES.md](DESIGN-PRINCIPLES.md)（中文版 [DESIGN-PRINCIPLES.zh-CN.md](DESIGN-PRINCIPLES.zh-CN.md)）走读各条设计思想，并指明每条该读哪些文件；[README](README.md) 是概览与快速开始。
 
 对照工作树核实的日期是 2026-12-27。文中的计数——文件、命令、测试、字节数——都是那一天的数字；规则才是打算长期成立的部分。
 
@@ -127,7 +127,35 @@ canonical 内容只写一次，用仓库自己的方言。`document.py` 把文�
 
 agent 之间的差异无法用数据表达时，写成 agent 条件块，让它留在同一份文件里、挨着它所限定的规则。两条规则防止方言泄漏：memory 指针永远是 `{{ref:…}}` 槽位，绝不写部署后的路径；skills 和 support assets 不携带命令语法。
 
-每个 agent 的结果——配置根、entry 形态、命令表面、命令位置、role agents 的表达方式——是 README 的"One canonical dialect, four surfaces"表，那是唯一的一份副本。
+### 一套 canonical 方言，四种表面
+
+canonical 内容只写一次，用这个仓库自己的方言。每个 adapter 声明如何把它投影到自己的 agent 上：
+
+| | Claude Code | OpenCode | Codex CLI | DeepSeek Harness |
+|---|---|---|---|---|
+| 配置根 | `~/.claude` | `~/.config/opencode` | `~/.codex` | `~/.dsh` |
+| Always-on 入口 | 内联 memory 模块的薄 `CLAUDE.md` | 扁平 `AGENTS.md` | 扁平 `AGENTS.md` | 扁平 `AGENTS.md` |
+| canonical 的 `/user:<id>` 引用变成 | `/user:<id>` | `/user-<id>` | `/user-<id>` | `/<id>` |
+| Commands 位于 | `commands/user/<id>.md` | `commands/user-<id>.md` | `commands/user-<id>.md` | `skills/<id>/SKILL.md` |
+| 谁能发起命令 | 模型可以，除非命令是 user-only | 只有用户：命令是 TUI-only | 不是模型；runtime 是否加载 `commands/` 未验证 | 模型可以，除非命令是 user-only |
+| Role agents | Markdown + overlay（`tools`、`model`） | Markdown + overlay（`mode`、`model`） | TOML | model-only skills（`role-<id>`） |
+
+同一套机制投影 frontmatter 策略和 agent 条件块（`<!-- agent:NAME --> … <!-- /agent -->`）。agent 看不懂的键被丢弃；`model-invocable` 在 agent 有自己的开关时映射过去——Claude Code 和 DeepSeek Harness。OpenCode 和 Codex CLI 没有等价物，键被丢弃且无物替代。`{{home}}` 解析到各 agent 自己的配置根，所以共享规则从不硬编码某个 agent 的路径。
+
+谁能发起命令，是同一句 canonical 话在不同 agent 上必须含义不同的地方。"At session start, read `SESSION-BOOTSTRAP.md`" 是模型在哪都能照做的指令，而"运行某条命令"的命令不是：它在 Claude Code 和 DeepSeek Harness 上可以被照做；在 OpenCode 上不行，那里命令是 TUI-only；在 Codex CLI 上也不行，那里 runtime 是否加载 `commands/` 本身未验证。为每个 agent 重写每一句这样的指令会让句子翻倍，所以 entry 用 agent 块对那两个 agent 各声明一次差异：指令命令模型运行的命令，从部署的文件照做；指令只提及的命令，留给用户，请用户运行。这个区分靠的是对指令文本的规则而不是标记，因为这两个 agent 会从部署文件里丢掉 `model-invocable`：文本只能命令模型去运行一条模型本来就能运行的命令。静态检查在它力所能及处守住这条规则——拒绝它识别得出的命令式——并有测试在两个 agent 识别得出的范围内、对仓库现状持守它，因为提到用户的句子（"If the user asks, run …"）不在检查范围内。今天 always-on 文本没有直接命令模型运行任何命令；它提及的 model-invocable 命令（`user:check-context`、`user:consult`）是被提及，不是被命令。
+
+### 投影保不住什么
+
+同一张表反着读。不能用数据表达的差异，被记录下来，而不是留给读者自己发现：
+
+| Agent | 丢弃或改变了什么，为什么 |
+|---|---|
+| Claude Code | 无损失：canonical 就按这个形态书写。`model-invocable: false` 写成该 agent 自己的开关 `disable-model-invocation: true`。 |
+| OpenCode | `allowed-tools` 和 `model-invocable` 被丢弃——agent 没有等价物；工具限制通过钉住 `agent` 表达，命令只能从 TUI 发起。`user:` 命名空间变成文件名前缀。角色的 canonical `tools` 和 `model` 被丢弃，由 overlay（`mode`、`model`）重新声明。 |
+| Codex CLI | `allowed-tools` 和 `model-invocable` 被丢弃且无物替代，user-only 命令在这个 agent 上不带可调用性标记。角色的 `model` 和 `tools` 被丢弃，从父会话继承。`commands/` 和 `skills/` 在本 adapter 所用的位置没有文档。 |
+| DeepSeek Harness | Commands 和 role cards 变成 skills，损失见 [DESIGN-PRINCIPLES.md](DESIGN-PRINCIPLES.zh-CN.md) §3.3。 |
+
+来源是每个 `adapters/<agent>/adapter.yaml`：它的 `notes` 块和 frontmatter 策略。
 
 2026-12-27 的一次 build 产出 189 个文件：Claude Code 49、OpenCode 47、Codex CLI 47、DeepSeek Harness 46。DeepSeek Harness 没有 `commands/` 或 `agents/` 目录：它的 14 条命令和 4 张角色卡都投影为 skills。
 
@@ -184,6 +212,29 @@ agent 之间的差异无法用数据表达时，写成 agent 条件块，让它�
 **孤儿。** 副本部署从不删除，改名或移除的文件会永远留在 live。`diff` 报告三种状态——`missing`、`differs` 和 `orphan`（live 在受管目录内有它，build 没有）——`deploy --park-orphans` park 孤儿，adapter 在 `ignore_orphans` 里列的前缀除外。受管目录内的链接是一个条目，在它自己的路径上，它指向的东西永不被列出。build 在它下面没有任何东西时它是孤儿，park 它移动的是链接本身。build 在它下面有文件时，那些文件穿过链接读取比较，链接改报 `differs`：归 `--park-links` park，然后重建 plan（§2）。build 树里的链接不与任何东西比较、报 `differs`，live 在它下面持有的东西不做评判；那里读不了的目录同样报告。扫描曾经会走进目录 junction 并列出背后的文件；在曾经以 junction 部署的设备上，那些是本仓库自己的源。
 
 **`doctor`** 在部署前跑 12 项检查：PyYAML 在；manifest 和 adapters 加载；memory 指针是仓库路径；非渲染区不带命令语法；没有命令遮蔽内置命令；skill 引用有声明；设备值使用 `{{env:…}}` 槽位；设备 area 已注册；§4 的两项静态检查；资产引用不出 agent 自己的 build；build 新鲜。因软依赖缺失而跑不了的检查既不是通过也不是失败：没有 workspace 注册表时，`device area is registered` 打印 `SKIP` 附原因，因为什么都没检查，exit code 保持 0。因 build 被拒而跑不了的检查是失败（§4）。
+
+**部署安全实战。** 向一个只含一个用户自有文件的全新 OpenCode 配置目录做首次部署：
+
+```text
+$ harness deploy --agent opencode --dry-run --no-env
+would change: 73 | asked: 1 | total: 74
+
+$ harness deploy --agent opencode --apply --no-env
+refusing to apply 73 change(s) without --record: the ledger would desync ...
+
+$ harness deploy --agent opencode --dry-run --park-unmanaged --no-env
+would change: 74 | asked: 0 | total: 74
+
+$ harness deploy --agent opencode --apply --park-unmanaged --record --no-env
+changes: 74 | parked: 1 | asked: 0 | total: 74
+
+$ harness status --agent opencode
+summary: {'noop': 74}
+```
+
+*（输出来自 2026-11-30 记录的那次 deploy；数字是那一轮的，不是今天这棵树）*
+
+那个 `asked` 的目的地是原本就在的文件。在 deploy 被告知接管之前它不会被碰——带该标志的 plan 把它列为 `takeover`——接管后其原内容保存在 `state/parked/` 下。
 
 ## 6. 保证与钉住它们的测试
 
@@ -260,7 +311,18 @@ agent 之间的差异无法用数据表达时，写成 agent 条件块，让它�
 
 该页没说全局文件是否计入合并大小。如果计入，约 28.2 KB 的扁平文件给项目自己的指令文件留下约 4 KB——Tier-1 增长时要盯住的 trade-off，不是已验证的失败。
 
-**已验证范围。** 测试对四个 agent 都跑 build。live 面没有验证到同样深度，仓库记录了它停在哪里：README 的"本版本在 live agent 上记录为已验证的内容"表、每个 `adapter.yaml` 的 `notes`，以及 DeepSeek Harness 的 `plans/dsh-adapter.md`。Codex CLI 没有记录任何 live 验证，且本 adapter 部署 `commands/` 和 `skills/` 的位置在文档中没有记载。
+**已验证范围。** 测试对四个 agent 都跑 build。live 面没有验证到同样深度，仓库记录了它停在哪里。本表缺失的条目并不因此算已验证：
+
+**本版本在 live agent 上记录为已验证的内容。**
+
+| Agent | 记录的 live 验证 |
+|---|---|
+| Claude Code | 经 `commands/user/` 子目录的 `/user:<id>` 调用（`check-context`、`consult`、`recover`；2026-11-02） |
+| OpenCode | 部署的 always-on prompt，2026-11-03 审计（`tests/fixtures/opencode-harness-audit.md`），且 `tests/test_harness_prompt.py` 每次运行都从源重新推导 |
+| DeepSeek Harness | 版本 0.2.2-rc.5 的部署树与 ledger；仍未验证的——`/name` 参数处理、subagent 加载角色卡——列在 `plans/dsh-adapter.md` |
+| Codex CLI | 无 live 验证记录。`AGENTS.md` 和 `agents/*.toml` 位于文档所指位置；`commands/` 和 `skills/` 在本 adapter 所用位置无文档。见 `adapters/codex/adapter.yaml` 的说明 |
+
+其余记录是每个 `adapter.yaml` 的 `notes`，以及 DeepSeek Harness 的 `plans/dsh-adapter.md`。
 
 ## 10. 未实现的部分，与记录为开放的事项
 
@@ -295,8 +357,8 @@ agent 之间的差异无法用数据表达时，写成 agent 条件块，让它�
 
 | 状态 | 文档 |
 |---|---|
-| **现行** | `ARCHITECTURE.md`、`README.md`、`AGENTS.md`、`manifest.yaml`、`vars.yaml`、`adapters/*/adapter.yaml`、`docs/env-variables.md` |
-| **现行，内含记录** | `plans/dsh-adapter.md`（已部署；列出未验证项）、`plans/advisory-collaboration.md`（已完成；README §5.2 背后的设计记录） |
+| **现行** | `ARCHITECTURE.md`、`DESIGN-PRINCIPLES.md`（中文版 `DESIGN-PRINCIPLES.zh-CN.md`）、`README.md`（中文版 `README.zh-CN.md`）、`AGENTS.md`、`manifest.yaml`、`vars.yaml`、`adapters/*/adapter.yaml`、`docs/env-variables.md` |
+| **现行，内含记录** | `plans/dsh-adapter.md`（已部署；列出未验证项）、`plans/advisory-collaboration.md`（已完成；DESIGN-PRINCIPLES.md §3.2 背后的设计记录） |
 | **设计伴读，带日期记录** | `docs/specs/harness-class-model.md`——`bin/harness/` 所依据的模型，截至 2026-11-02；后半是当天的实现日志 |
 | **开放草稿** | `docs/specs/websearch-rules.md` |
 | **带日期的笔记** | `docs/tips/`（设备本地的修复与上游缺口，与部署层无关）、`tests/fixtures/opencode-harness-audit.md`（2026-11-03 快照） |
